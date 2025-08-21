@@ -1,0 +1,356 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:secure-properties="http://www.mulesoft.org/schema/mule/secure-properties" xmlns:oauth="http://www.mulesoft.org/schema/mule/oauth" xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns:mcp="http://www.mulesoft.org/schema/mule/mcp"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/mcp http://www.mulesoft.org/schema/mule/mcp/current/mule-mcp.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+http://www.mulesoft.org/schema/mule/oauth http://www.mulesoft.org/schema/mule/oauth/current/mule-oauth.xsd
+http://www.mulesoft.org/schema/mule/secure-properties http://www.mulesoft.org/schema/mule/secure-properties/current/mule-secure-properties.xsd">
+	<!-- <configuration-properties doc:name="Configuration properties" doc:id="eaeff24d-ede7-48ba-a240-13e78e6b5a56" file="config/common.yaml" />
+	<secure-properties:config name="Secure_Properties_Config" doc:name="Secure Properties Config" doc:id="1ae906f5-291e-4148-878c-5877ad4c65e8" file="config/secure.yaml" key="mySecretKey12345" />
+	<http:listener-config name="HTTP_Listener_config" doc:name="HTTP Listener config" doc:id="51bac0d6-f56d-4a47-af15-9f0f290743ea" >
+		<http:listener-connection host="0.0.0.0" port="${http.port}" />
+	</http:listener-config>
+	<mcp:server-config name="MCP_Server" doc:name="MCP Server" doc:id="d320d487-97f6-4cfd-bc87-eaf51955eb05" serverName="mule-mcp-server" serverVersion="1.0.0">
+		<mcp:sse-server-connection listenerConfig="HTTP_Listener_config" />
+	</mcp:server-config>
+	<http:request-config name="HTTP_Design_Center_Request_configuration" doc:name="HTTP Request configuration" doc:id="9e739305-270a-40bd-90fe-9929fe9a2bdb" responseTimeout="500000">
+		<http:request-connection host="${mule.host}" protocol="HTTPS" connectionIdleTimeout="50000">
+			<http:authentication >
+				<oauth:client-credentials-grant-type clientId="${mule.client_id}" clientSecret="${mule.client_secret}" tokenUrl="${mule.token_url}" />
+			</http:authentication>
+		</http:request-connection>
+	</http:request-config> -->
+	<flow name="get-design-center-projects" doc:id="c27f12cb-4676-4f3c-ae15-5d188da2d10e" >
+		<mcp:tool-listener doc:name="get-design-center-projects" doc:id="9f2dcc5c-ddfa-4736-9060-26fab51dd19f" config-ref="MCP_Server" name="get-design-center-projects">
+			<mcp:description ><![CDATA[Retrieve all API Specifications defined in Anypoint Design Center of MuleSoft Anypoint Platform.]]></mcp:description>
+			<mcp:parameters-schema ><![CDATA[{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {},
+  "required": []
+}]]></mcp:parameters-schema>
+			<mcp:responses >
+				<mcp:text-tool-response-content text="#[payload.^raw]" />
+			</mcp:responses>
+		</mcp:tool-listener>
+		<logger level="INFO" doc:name="Start Log" doc:id="358c1a7a-a9a3-464f-b651-5901b5d287df" message="Triggered get-design-center-projects #[payload]"/>
+		<set-variable value="#[p('mule.organization_id')]" doc:name="Store Organization ID" doc:id="aaa7cd70-f7b9-4032-b8cc-349af1da4848" variableName="orgId" />
+		<set-variable value="#[p('mule.owner_id')]" doc:name="Store Owner ID" doc:id="797ae96a-efdd-4526-bf2c-37bb15ed324b" variableName="ownerId" />
+		<http:request method="GET" doc:name="Retrieve Design Center Specs" doc:id="f3b824c8-715e-49ad-bc97-974a58e69926" config-ref="HTTP_Design_Center_Request_configuration" path="designcenter/api-designer/projects">
+			<http:headers ><![CDATA[#[output application/java
+---
+{
+	"x-owner-id" : vars.orgId,
+	"x-organization-id" : vars.ownerId
+}]]]></http:headers>
+		</http:request>
+		<logger level="INFO" doc:name="End Log" doc:id="229e99c0-072e-437b-b77c-56c0eb4e5497" message="Completed get-design-center-project tool call with repsonse: #[payload]"/>
+		<error-handler ref="Global_Error_Handler" />
+	
+</flow>
+	<flow name="create_raml_or_openapi_spec" doc:id="733c2073-f338-4e25-b438-028fd0a00c6e" >
+		<mcp:tool-listener doc:name="create_raml_or_openapi_spec" doc:id="24ed8a14-6854-4dcf-9f31-69ec2664baa5" config-ref="MCP_Server" name="create_raml_or_openapi_spec">
+			<mcp:description ><![CDATA[Create a API Specification in Anypoint Design Center of MuleSoft. 
+User can create either RAML or OPEN API Specification. 
+By Default set classifier to raml.]]></mcp:description>
+			<mcp:parameters-schema ><![CDATA[{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Design Center Project",
+  "type": "object",
+  "required": ["name", "classifier"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The name of the project",
+      "maxLength": 100
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional description of the project"
+    },
+    "classifier": {
+      "type": "string",
+      "enum": ["raml", "raml-fragment", "oas"],
+      "description": "The specification classifier type"
+    }
+  },
+  "additionalProperties": false
+}
+]]></mcp:parameters-schema>
+			<mcp:responses >
+				<mcp:text-tool-response-content text="#[payload.^raw]" />
+			</mcp:responses>
+		</mcp:tool-listener>
+		<logger level="INFO" doc:name="Start Log" doc:id="0ce56033-df8c-4122-aa37-cf0391c2bccc" message="Triggered create_raml_or_openapi_spec #[payload]" />
+		<set-variable value="#[p('mule.organization_id')]" doc:name="Store Organization ID" doc:id="3a09615c-d971-48cd-9ef4-04849b719d69" variableName="orgId" />
+		<set-variable value="#[p('mule.owner_id')]" doc:name="Store Owner ID" doc:id="5a341bf3-9664-49bb-9eb4-6427459c9820" variableName="ownerId" />
+		<http:request method="POST" doc:name="Create Design Center Specs" doc:id="fdd9972c-7d24-4e60-a703-b1fde93ed150" config-ref="HTTP_Design_Center_Request_configuration" path="designcenter/api-designer/projects">
+			<http:body><![CDATA[#[output json
+---
+payload]]]></http:body>
+				<http:headers><![CDATA[#[output application/java
+---
+{
+	"x-owner-id" : vars.orgId,
+	"x-organization-id" : vars.ownerId
+}]]]></http:headers>
+		</http:request>
+		<logger level="INFO" doc:name="End Log" doc:id="d4972c30-a0f1-4cee-b1e6-f8b14ccbabb2" message="Completed create_raml_or_openapi_spec tool call with #[payload]"/>
+		<error-handler ref="Global_Error_Handler" />
+	
+</flow>
+	<flow name="create-api-spec-with-content" doc:id="61641986-a9c5-48a7-8660-01c2a6484a84" >
+		<mcp:tool-listener doc:name="create-api-spec-with-content" doc:id="72839f30-20be-4777-854d-0ae50d1c4a4d" config-ref="MCP_Server" name="create-api-spec-with-content">
+			<mcp:description ><![CDATA[Use this to add RAML or Open API Specification content to API Specification of the project created.
+Path ]]></mcp:description>
+			<mcp:parameters-schema ><![CDATA[{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["projectId", "files"],
+  "properties": {
+    "projectId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "UUID identifier for the associated project"
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "type", "content", "title"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "\\.(raml|ya?ml|json)$",
+            "description": "Typically use the project-name.raml, .yaml, .yml, or .json"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["FILE"],
+            "description": "Type of the item; must be 'FILE'"
+          },
+          "content": {
+            "type": "string",
+            "description": "RAML or OpenAPI specification content"
+          },
+          "title": {
+            "type": "string",
+            "description": "Title of the specification file"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
+]]></mcp:parameters-schema>
+			<mcp:responses >
+				<mcp:text-tool-response-content text="#[payload.^raw]" />
+			</mcp:responses>
+		</mcp:tool-listener>
+		<logger level="INFO" doc:name="Start Log" doc:id="f530badb-7321-4721-b70a-caba9cb2c0ad" message="Triggered create_raml_or_openapi_spec #[payload]" />
+		<set-variable value="#[payload.projectId]" doc:name="projectId" doc:id="b9b18373-4a46-4359-94ac-8a82dec33004" variableName="projectId"/>
+		<set-variable value="#[p('mule.organization_id')]" doc:name="Store Organization ID" doc:id="864d9cd3-2da3-4990-b4f3-62a31b913b95" variableName="orgId" />
+		<set-variable value="#[p('mule.owner_id')]" doc:name="Store Owner ID" doc:id="88f289f5-9ee1-4104-868f-8f0e02181278" variableName="ownerId" />
+		<http:request method="POST" doc:name="Acquire Lock" doc:id="87a68b9f-2247-4f2c-a840-2a6bcc07ab74" config-ref="HTTP_Design_Center_Request_configuration" path="designcenter/api-designer/projects/{project_id}/branches/master/acquireLock" target="lockResponse">
+			<http:body><![CDATA[#[{}]]]></http:body>
+			<http:headers><![CDATA[#[output application/java
+---
+{
+	"x-owner-id" : vars.orgId,
+	"x-organization-id" : vars.ownerId
+}]]]></http:headers>
+			<http:uri-params><![CDATA[#[output application/java
+---
+{
+	"project_id" : vars.projectId
+}]]]></http:uri-params>
+		</http:request>
+		<http:request method="POST" doc:name="Create Design Center Specs" doc:id="ce56fe8e-ca5a-45b0-8773-063d1a8bc2a7" config-ref="HTTP_Design_Center_Request_configuration" path="designcenter/api-designer/projects/{project_id}/branches/master/save">
+			<http:body><![CDATA[#[output json
+---
+payload.files]]]></http:body>
+			<http:headers><![CDATA[#[{
+	"x-owner-id" : vars.orgId,
+	"x-organization-id" : vars.ownerId
+}]]]></http:headers>
+			<http:uri-params><![CDATA[#[output application/java
+---
+{
+	"project_id" : vars.projectId
+}]]]></http:uri-params>
+		</http:request>
+		<http:request method="POST" doc:name="Release Lock" doc:id="5611a30d-0687-44e0-88b9-f57094e30831" config-ref="HTTP_Design_Center_Request_configuration" path="designcenter/api-designer/projects/{project_id}/branches/master/releaseLock" target="releaseLockResponse">
+			<http:body><![CDATA[#[{}]]]></http:body>
+			<http:headers><![CDATA[#[output application/java
+---
+{
+	"x-owner-id" : vars.orgId,
+	"x-organization-id" : vars.ownerId
+}]]]></http:headers>
+			<http:uri-params><![CDATA[#[output application/java
+---
+{
+	"project_id" : vars.projectId
+}]]]></http:uri-params>
+		</http:request>
+		<ee:transform doc:name="Response" doc:id="729a5527-a443-4e81-a236-6717c0e4900b" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+payload]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<logger level="INFO" doc:name="End Log" doc:id="0877d01a-2b8f-4281-8f56-8426e7e725e3" message="Completed create_raml_or_openapi_spec tool call with #[payload]" />
+		<error-handler ref="Global_Error_Handler" />
+	
+</flow>
+	<flow name="publish-to-exchange" doc:id="fa084ac7-1ad0-4802-bce6-654e6f702f47" >
+		<mcp:tool-listener doc:name="publish-to-exchange" doc:id="01080c0f-8723-40d8-ab44-c6c4130bc716" config-ref="MCP_Server" name="publish-to-exchange">
+			<mcp:description ><![CDATA[Publish API Specification to Anypoint Exchange. This endpoint publishes a Design Center project to Exchange with the specified metadata.]]></mcp:description>
+			<mcp:parameters-schema ><![CDATA[{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Publish to Exchange",
+  "type": "object",
+  "required": ["projectId", "name", "apiVersion", "version", "main", "assetId", "groupId", "classifier"],
+  "properties": {
+    "projectId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "UUID identifier for the Design Center project to publish"
+    },
+    "name": {
+      "type": "string",
+      "description": "The name of the API asset",
+      "maxLength": 100
+    },
+    "apiVersion": {
+      "type": "string",
+      "description": "The API version (e.g., '0.1')"
+    },
+    "version": {
+      "type": "string",
+      "description": "The asset version (e.g., '1.0.0')"
+    },
+    "main": {
+      "type": "string",
+      "description": "The main specification file (e.g., 'api.raml')"
+    },
+    "assetId": {
+      "type": "string",
+      "description": "The asset identifier"
+    },
+    "groupId": {
+      "type": "string",
+      "description": "The group/organization identifier"
+    },
+    "classifier": {
+      "type": "string",
+      "enum": ["raml", "raml-fragment", "oas"],
+      "description": "The specification classifier type"
+    }
+  },
+  "additionalProperties": false
+}
+]]></mcp:parameters-schema>
+			<mcp:responses >
+				<mcp:text-tool-response-content text="#[payload.^raw]" />
+			</mcp:responses>
+		</mcp:tool-listener>
+		<logger level="INFO" doc:name="Start Log" doc:id="ac8933d8-9fd3-42ad-9c29-e397177b9ee0" message="Triggered publish-to-exchange #[payload]" />
+		<set-variable value="#[payload.projectId]" doc:name="Set Project ID" doc:id="b8936584-dd41-46ca-8c97-e1dc3414ee29" variableName="projectId"/>
+		<set-variable value="#[p('mule.organization_id')]" doc:name="Store Organization ID" doc:id="f402e7c6-47f2-49ac-893d-dd0c277aa9ef" variableName="orgId" />
+		<set-variable value="#[p('mule.owner_id')]" doc:name="Store Owner ID" doc:id="e20076a4-f1fe-42ed-b094-e3f39dfe2a88" variableName="ownerId" />
+		<ee:transform doc:name="Prepare Publish Payload" doc:id="2d3da14f-9073-495e-b9fb-e116ca4efe0c" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+  name: payload.name,
+  apiVersion: payload.apiVersion,
+  version: payload.version,
+  main: payload.main,
+  assetId: payload.assetId,
+  groupId: payload.groupId default p('mule.org_id'),
+  classifier: payload.classifier
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<http:request method="POST" doc:name="Acquire Lock" doc:id="9bf0ca2d-72fe-4275-9279-f2d469ba035c" config-ref="HTTP_Design_Center_Request_configuration" path="designcenter/api-designer/projects/{project_id}/branches/master/acquireLock" target="lockResponse">
+			<http:body><![CDATA[#[{}]]]></http:body>
+			<http:headers><![CDATA[#[output application/java
+---
+{
+	"x-owner-id" : vars.orgId,
+	"x-organization-id" : vars.ownerId
+}]]]></http:headers>
+			<http:uri-params><![CDATA[#[output application/java
+---
+{
+	"project_id" : vars.projectId
+}]]]></http:uri-params>
+		</http:request>
+		<http:request method="POST" doc:name="Publish to Exchange" doc:id="f49d9b23-2086-42e6-9e88-10f24e776382" config-ref="HTTP_Design_Center_Request_configuration" path="designcenter/api-designer/projects/{project_id}/branches/master/publish/exchange">
+				<http:headers><![CDATA[#[output application/java
+---
+{
+	"x-owner-id" : vars.orgId,
+	"x-organization-id" : vars.ownerId
+}]]]></http:headers>
+			<http:uri-params><![CDATA[#[output application/java
+---
+{
+	"project_id" : vars.projectId
+}]]]></http:uri-params>
+		</http:request>
+		<!-- [STUDIO:"Try"]<try doc:name="Try" doc:id="244397cd-d08b-4316-bb3e-ffb85142a565" >
+			<error-handler >
+				<on-error-continue enableNotifications="true" logException="true" doc:name="On Error Continue" doc:id="c852b868-1d24-4df3-9c18-5574a3745d80" >
+					<ee:transform doc:name="Error Message" doc:id="6e13e715-9701-401e-a3db-5d20f80ca71f" >
+						<ee:message >
+							<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+&#45;&#45;-
+{
+  error: true,
+  message: error.errorMessage.payload default "Failed to publish to Exchange",
+  details: error.description default "Unknown error occurred during publishing"
+}&#93;&#93;></ee:set-payload>
+						</ee:message>
+					</ee:transform>
+				</on-error-continue>
+			</error-handler>
+		</try> [STUDIO] -->
+		<http:request method="POST" doc:name="Release Lock" doc:id="cc0d895f-2f85-4381-a7cd-a0beaeaf0b65" config-ref="HTTP_Design_Center_Request_configuration" path="designcenter/api-designer/projects/{project_id}/branches/master/releaseLock" target="releaseLockResponse">
+			<http:body><![CDATA[#[{}]]]></http:body>
+			<http:headers><![CDATA[#[output application/java
+---
+{
+	"x-owner-id" : vars.orgId,
+	"x-organization-id" : vars.ownerId
+}]]]></http:headers>
+			<http:uri-params><![CDATA[#[output application/java
+---
+{
+	"project_id" : vars.projectId
+}]]]></http:uri-params>
+		</http:request>
+		<ee:transform doc:name="Response" doc:id="13c09a22-1492-4bc4-96be-e846662045b6">
+			<ee:message>
+				<ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+payload]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<logger level="INFO" doc:name="End Log" doc:id="fba4fc34-88a8-4d17-aa55-95db95dae7e0" message="Completed publish-to-exchange tool call with response: #[payload]"/>
+		<error-handler ref="Global_Error_Handler" />
+	
+</flow>
+</mule>

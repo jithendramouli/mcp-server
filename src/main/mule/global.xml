@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:oauth="http://www.mulesoft.org/schema/mule/oauth"
+	xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:mcp="http://www.mulesoft.org/schema/mule/mcp"
+	xmlns:secure-properties="http://www.mulesoft.org/schema/mule/secure-properties"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/secure-properties http://www.mulesoft.org/schema/mule/secure-properties/current/mule-secure-properties.xsd
+http://www.mulesoft.org/schema/mule/mcp http://www.mulesoft.org/schema/mule/mcp/current/mule-mcp.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+http://www.mulesoft.org/schema/mule/oauth http://www.mulesoft.org/schema/mule/oauth/current/mule-oauth.xsd">
+	<configuration-properties doc:name="Configuration properties" doc:id="0e11d2b3-31a2-49b1-884f-4939187e2075" file="config/common.yaml" />
+	<!-- <secure-properties:config name="Secure_Properties_Config" doc:name="Secure Properties Config" doc:id="82cd04c8-8210-4fcd-9aa8-b966b9df8daf" file="config/secure.yaml" key="mySecretKey12345" /> -->
+	<http:listener-config name="HTTP_Listener_config" doc:name="HTTP Listener config" doc:id="6df5d486-0c2f-470a-be3c-c99adc8a08de" >
+		<http:listener-connection host="0.0.0.0" port="${http.port}" />
+	</http:listener-config>
+	<!-- <mcp:server-config name="MCP_Server" doc:name="MCP Server" doc:id="954d1309-ae41-406e-8bdb-e43e79b0fe5e" serverName="mule-mcp-server" serverVersion="1.0.0">
+		<mcp:sse-server-connection listenerConfig="HTTP_Listener_config" />
+	</mcp:server-config> -->
+	<http:request-config name="HTTP_Design_Center_Request_configuration" doc:name="HTTP Request configuration" doc:id="faab5e76-a8d3-4efc-bfe0-fa30ce0b9ab8" responseTimeout="500000">
+		<http:request-connection host="${mule.host}" protocol="HTTPS" connectionIdleTimeout="50000">
+			<http:authentication >
+				<oauth:client-credentials-grant-type clientId="${mule.client_id}" clientSecret="${mule.client_secret}" tokenUrl="${mule.token_url}" />
+			</http:authentication>
+		</http:request-connection>
+	</http:request-config>
+	<secure-properties:config name="Secure_Properties_Config" doc:name="Secure Properties Config" doc:id="c9268193-e71d-432e-8e17-ffa2222a8e60" file="config/secure.yaml" key="mySecretKey12345"  />
+	<mcp:server-config name="MCP_Server" doc:name="MCP Server" doc:id="03c2d8d6-2e33-482b-b7a0-c6c24b954274" serverName="mule-mcp-server" serverVersion="1.0.0" >
+		<mcp:sse-server-connection listenerConfig="HTTP_Listener_config" />
+	</mcp:server-config>
+	<error-handler name="Global_Error_Handler" doc:id="c09edea1-9de8-4590-bc12-9f3e08931f15" >
+		<on-error-propagate enableNotifications="true" logException="true" doc:name="On Error Propagate" doc:id="a83da81a-727b-43fe-a733-fb911e736ce4" type="ANY" >
+			<ee:transform doc:name="Transform Message" doc:id="0970dc8a-3e1b-4e08-baf6-fa0b1476fb3a" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd" >
+				<ee:message >
+					<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+    "status": "error",
+    "message": error.description,
+    "code": error.errorType.identifier
+}]]></ee:set-payload>
+				</ee:message>
+				<ee:variables >
+					<ee:set-variable variableName="httpStatus" ><![CDATA[500]]></ee:set-variable>
+				</ee:variables>
+			</ee:transform>
+			<set-variable value="#[vars.httpStatus default 500]" doc:name="Set HTTP Status" doc:id="a0910fbd-0fb7-491b-ba11-0f48955bc995" variableName="httpStatus" />
+			<set-variable value="#[output application/java --- error.errorMessage.payload]" doc:name="Set Error Payload" doc:id="78033d53-e810-41c9-97b3-ebccbecbe310" variableName="errorPayload" />
+			<logger level="ERROR" doc:name="Log Error" doc:id="1f8c635c-38e7-4c38-8c8f-694ebd0e3b37" message="Error occurred: #[error.description]" />
+		</on-error-propagate>
+	</error-handler>
+	
+</mule>
